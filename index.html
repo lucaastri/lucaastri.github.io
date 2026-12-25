@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Gift for Zuzia</title>
+  <style>
+    body {
+      max-width: 36rem;
+      margin: 0 auto;
+      padding: 16px;
+      background: #fdf8f3;
+      color: #222;
+      font-family: Georgia, serif;
+      font-size: 18px;
+      line-height: 1.6;
+      overflow-wrap: break-word;
+    }
+    h2 { line-height: 1.25; }
+    button {
+      display: block;
+      width: 100%;
+      margin: 10px 0;
+      padding: 12px;
+      background: #fff;
+      color: #222;
+      border: 2px solid #8b1e3f;
+      border-radius: 10px;
+      font: inherit;
+      font-size: 16px;
+      cursor: pointer;
+    }
+    button:disabled { border-color: #ccc; color: #888; cursor: default; }
+    button.scelto { background: #8b1e3f; border-color: #8b1e3f; color: #fff; }
+    .canzone { font-style: italic; color: #8b1e3f; }
+    .stats { font-family: sans-serif; font-size: 14px; color: #666; text-align: center; }
+    hr { border: 0; border-top: 1px solid #ddd; margin: 32px 0; }
+  </style>
+</head>
+<body>
+  <main id="storia"></main>
+
+  <!-- I testi stanno tutti in storia.js -->
+  <script src="storia.js"></script>
+
+  <script>
+    const contenitore = document.getElementById("storia");
+    let stats;
+
+    function inizia() {
+      stats = { ...STATS_INIZIALI };
+      contenitore.innerHTML = "";
+      window.scrollTo(0, 0);
+
+      const bottoni = INTRO.scelte.map(scelta => ({
+        testo: scelta.testo,
+        azione: () => scenaRoute(ROUTE[scelta.route], 0)
+      }));
+      aggiungiScena(INTRO, bottoni);
+    }
+
+    function scenaRoute(route, numero) {
+      if (numero === route.scene.length) {
+        scenaNatale(route);
+        return;
+      }
+
+      const scena = route.scene[numero];
+      const bottoni = scena.scelte.map(scelta => ({
+        testo: scelta.testo,
+        azione: () => {
+          cambiaStats(scelta.effetti);
+          scenaRoute(route, numero + 1);
+        }
+      }));
+      scorriA(aggiungiScena(scena, bottoni));
+    }
+
+    function scenaNatale(route) {
+      const bottoni = NATALE.scelte.map(scelta => ({
+        testo: scelta.testo,
+        azione: () => {
+          cambiaStats(scelta.effetti);
+          scenaFinale(route.finale);
+        }
+      }));
+      scorriA(aggiungiScena(NATALE, bottoni));
+    }
+
+    function scenaFinale(finale) {
+      const sezione = aggiungiScena(finale, []);
+
+      sezione.querySelector(".stats").remove();
+
+      for (const nome in stats) {
+        const valore = stats[nome];
+        const fascia = valore <= 1 ? 0 : valore <= 3 ? 1 : 2;
+        const riga = document.createElement("p");
+        riga.innerHTML = NOMI_STATS[nome] + " " + valore + "/5: " + FRASI_STATS[nome][fascia];
+        sezione.insertBefore(riga, sezione.querySelector("hr"));
+      }
+
+      sezione.insertBefore(creaBottone("Play again", inizia), sezione.querySelector("hr"));
+      scorriA(sezione);
+    }
+
+    // roba inutile i guess
+    function cambiaStats(effetti = {}) {
+      for (const nome in effetti) {
+        if (!(nome in stats)) {
+          console.warn("Stat sconosciuta: " + nome);
+          continue;
+        }
+        stats[nome] = Math.min(5, Math.max(0, stats[nome] + effetti[nome]));
+      }
+    }
+
+    function aggiungiScena(scena, bottoni) {
+      const sezione = document.createElement("section");
+
+      if (scena.titolo) {
+        const titolo = document.createElement("h2");
+        titolo.innerHTML = scena.titolo;
+        sezione.appendChild(titolo);
+      }
+
+      if (scena.canzone) {
+        const canzone = document.createElement("p");
+        canzone.className = "canzone";
+        canzone.innerHTML = "🎵 " + scena.canzone;
+        sezione.appendChild(canzone);
+      }
+
+      for (const blocco of scena.testo.trim().split(/\n\s*\n/)) {
+        const paragrafo = document.createElement("p");
+        paragrafo.innerHTML = blocco.split("\n").map(riga => riga.trim()).join("<br>");
+        sezione.appendChild(paragrafo);
+      }
+
+      const rigaStats = document.createElement("p");
+      rigaStats.className = "stats";
+      rigaStats.textContent = Object.keys(stats)
+        .map(nome => NOMI_STATS[nome] + " " + stats[nome] + "/5")
+        .join(" · ");
+      sezione.appendChild(rigaStats);
+
+      for (const b of bottoni) {
+        const bottone = creaBottone(b.testo, () => {
+          sezione.querySelectorAll("button").forEach(x => x.disabled = true);
+          bottone.innerHTML = "✔ " + b.testo;
+          bottone.className = "scelto";
+          b.azione();
+        });
+        sezione.appendChild(bottone);
+      }
+
+      sezione.appendChild(document.createElement("hr"));
+      contenitore.appendChild(sezione);
+      return sezione;
+    }
+
+    function creaBottone(testo, alClick) {
+      const bottone = document.createElement("button");
+      bottone.innerHTML = testo;
+      bottone.addEventListener("click", alClick);
+      return bottone;
+    }
+
+    function scorriA(elemento) {
+      elemento.scrollIntoView({ behavior: "smooth" });
+    }
+
+    inizia();
+  </script>
+</body>
+</html>
